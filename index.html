@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Advanced Encoder & Decoder</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+</head>
+
+<body>
+    <div class="background-animation"></div>
+
+    <div class="container">
+        <div class="header">
+            <div class="logo">
+                <i class="fas fa-lock"></i>
+                <h1>Advanced Encoder & Decoder</h1>
+            </div>
+            <div class="connection-status" id="connectionStatus">
+                <i class="fas fa-circle"></i>
+                <span>Connecting...</span>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="input-section">
+                <label for="textInput">
+                    <i class="fas fa-keyboard"></i> Enter your text
+                </label>
+                <div class="textarea-wrapper">
+                    <textarea id="textInput" placeholder="Type or paste your text here..." rows="6"></textarea>
+                    <div class="char-count">
+                        <span id="charCount">0</span> characters
+                    </div>
+                </div>
+            </div>
+
+            <div class="button-group">
+                <button type="button" id="encodeBtn" class="btn btn-encode">
+                    <i class="fas fa-lock"></i>
+                    <span>Encode</span>
+                </button>
+                <button type="button" id="decodeBtn" class="btn btn-decode">
+                    <i class="fas fa-unlock"></i>
+                    <span>Decode</span>
+                </button>
+                <button type="button" id="clearBtn" class="btn btn-clear">
+                    <i class="fas fa-trash"></i>
+                    <span>Clear</span>
+                </button>
+            </div>
+
+            <div class="loading-spinner" id="loadingSpinner" style="display: none;">
+                <div class="spinner"></div>
+                <p>Processing...</p>
+            </div>
+
+            <div id="output" class="output-section" style="display: none;">
+                <div class="output-header">
+                    <h3>
+                        <i class="fas fa-check-circle"></i>
+                        Result
+                    </h3>
+                    <button type="button" id="copyBtn" class="btn-copy" title="Copy to clipboard">
+                        <i class="fas fa-copy"></i>
+                        <span>Copy</span>
+                    </button>
+                </div>
+                <div class="output-content">
+                    <p id="resultText"></p>
+                </div>
+            </div>
+        </div>
+
+        <div class="info-section">
+            <div class="info-card">
+                <i class="fas fa-info-circle"></i>
+                <div>
+                    <strong>How it works:</strong>
+                    <p>Encode your text to secure it, or decode previously encoded text. Each word is transformed with a
+                        unique algorithm.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <footer class="footer">
+        <div class="footer-content">
+            <div class="footer-section">
+                <h3><i class="fas fa-shield-alt"></i> About This App</h3>
+                <p>Advanced Encoder & Decoder is a secure text transformation tool that uses a unique algorithm to
+                    encode and decode your messages. Built with Flask and WebSocket technology for real-time processing.
+                </p>
+            </div>
+            <div class="footer-section">
+                <h3><i class="fas fa-features"></i> Features</h3>
+                <ul>
+                    <li><i class="fas fa-check"></i> Real-time encoding/decoding</li>
+                    <li><i class="fas fa-check"></i> WebSocket communication</li>
+                    <li><i class="fas fa-check"></i> Secure text transformation</li>
+                    <li><i class="fas fa-check"></i> Modern, responsive UI</li>
+                </ul>
+            </div>
+            <div class="footer-section">
+                <h3><i class="fas fa-code"></i> Technology</h3>
+                <p>Powered by Flask, Flask-SocketIO, and modern web technologies for a seamless user experience.</p>
+            </div>
+        </div>
+        <div class="footer-bottom">
+            <p>&copy; 2024 Advanced Encoder & Decoder. All rights reserved.</p>
+            <p class="made-by">Made with <i class="fas fa-heart"></i> by <strong>Div Yanshu</strong></p>
+        </div>
+    </footer>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+        // Connect to WebSocket server
+        const socket = io();
+
+        // Get DOM elements
+        const textInput = document.getElementById('textInput');
+        const encodeBtn = document.getElementById('encodeBtn');
+        const decodeBtn = document.getElementById('decodeBtn');
+        const clearBtn = document.getElementById('clearBtn');
+        const copyBtn = document.getElementById('copyBtn');
+        const output = document.getElementById('output');
+        const resultText = document.getElementById('resultText');
+        const charCount = document.getElementById('charCount');
+        const loadingSpinner = document.getElementById('loadingSpinner');
+        const connectionStatus = document.getElementById('connectionStatus');
+        const toast = document.getElementById('toast');
+
+        // Character counter
+        textInput.addEventListener('input', function () {
+            charCount.textContent = this.value.length;
+        });
+
+        // Connection status
+        socket.on('connect', function () {
+            connectionStatus.innerHTML = '<i class="fas fa-circle connected"></i><span>Connected</span>';
+            connectionStatus.classList.add('connected');
+        });
+
+        socket.on('disconnect', function () {
+            connectionStatus.innerHTML = '<i class="fas fa-circle"></i><span>Disconnected</span>';
+            connectionStatus.classList.remove('connected');
+            showToast('Connection lost. Reconnecting...', 'warning');
+        });
+
+        // Show loading state
+        function showLoading() {
+            loadingSpinner.style.display = 'flex';
+            output.style.display = 'none';
+            encodeBtn.disabled = true;
+            decodeBtn.disabled = true;
+        }
+
+        // Hide loading state
+        function hideLoading() {
+            loadingSpinner.style.display = 'none';
+            encodeBtn.disabled = false;
+            decodeBtn.disabled = false;
+        }
+
+        // Show toast notification
+        function showToast(message, type = 'success') {
+            toast.textContent = message;
+            toast.className = `toast ${type} show`;
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, 3000);
+        }
+
+        // Handle encode button click
+        encodeBtn.addEventListener('click', function () {
+            const text = textInput.value.trim();
+            if (!text) {
+                showToast('Please enter some text to encode', 'error');
+                textInput.focus();
+                return;
+            }
+            showLoading();
+            socket.emit('encode', { text: text });
+        });
+
+        // Handle decode button click
+        decodeBtn.addEventListener('click', function () {
+            const text = textInput.value.trim();
+            if (!text) {
+                showToast('Please enter some text to decode', 'error');
+                textInput.focus();
+                return;
+            }
+            showLoading();
+            socket.emit('decode', { text: text });
+        });
+
+        // Handle clear button click
+        clearBtn.addEventListener('click', function () {
+            textInput.value = '';
+            charCount.textContent = '0';
+            output.style.display = 'none';
+            textInput.focus();
+            showToast('Cleared', 'success');
+        });
+
+        // Handle copy button click
+        copyBtn.addEventListener('click', function () {
+            const text = resultText.textContent;
+            navigator.clipboard.writeText(text).then(() => {
+                showToast('Copied to clipboard!', 'success');
+                copyBtn.innerHTML = '<i class="fas fa-check"></i><span>Copied!</span>';
+                setTimeout(() => {
+                    copyBtn.innerHTML = '<i class="fas fa-copy"></i><span>Copy</span>';
+                }, 2000);
+            }).catch(() => {
+                showToast('Failed to copy', 'error');
+            });
+        });
+
+        // Handle result from server
+        socket.on('result', function (data) {
+            hideLoading();
+            resultText.textContent = data.result;
+            output.style.display = 'block';
+            output.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            showToast('Processed successfully!', 'success');
+        });
+
+        // Handle errors
+        socket.on('error', function (data) {
+            hideLoading();
+            showToast(data.message || 'An error occurred', 'error');
+        });
+
+        // Enter key to submit (Ctrl+Enter)
+        textInput.addEventListener('keydown', function (e) {
+            if (e.ctrlKey && e.key === 'Enter') {
+                encodeBtn.click();
+            }
+        });
+    </script>
+</body>
+
+</html>
